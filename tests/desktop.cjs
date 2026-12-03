@@ -1,0 +1,261 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+let playwright;
+try{playwright=require('playwright');}catch{playwright=require(path.resolve(path.dirname(process.execPath),'../node_modules/playwright'));}
+const root=path.resolve(__dirname,'..');
+const testData=path.join(root,'work','test-data');
+const screenshots=path.join(root,'work','screenshots');
+fs.mkdirSync(testData,{recursive:true});fs.mkdirSync(screenshots,{recursive:true});
+const M=require('../app/model');
+const date=M.today(),s=M.fresh();
+s.version=1;
+s.groups=[{id:'work',name:'工作'},{id:'study',name:'学习'}];
+M.day(s,date).tasks=[
+ {id:'1',text:'把最重要的一件事做好',group:'work',priority:true,bold:true,time:'09:30',star:true},
+ {id:'2',text:'整理今天的灵感与笔记',group:'work',color:2,pinned:true},
+ {id:'3',text:'读二十页喜欢的书',group:'study',done:false},
+ {id:'4',text:'给自己泡一杯热茶',group:'general',done:true},
+];
+M.day(s,date).notes='留一点时间给自己，慢慢来，也会到达。';
+fs.writeFileSync(path.join(testData,'planner.json'),JSON.stringify(s));
+const env={...process.env,PAPER_DATA_DIR:testData};delete env.ELECTRON_RUN_AS_NODE;
+async function launch(){return playwright._electron.launch({executablePath:path.join(root,'runtime','electron.exe'),args:[path.join(root,'app')],env});}
+(async()=>{
+ let app=await launch();
+ try{
+ const page=await app.firstWindow();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.locator('#add').waitFor();
+ console.log('Startup:',await page.evaluate(()=>({status:document.getElementById('saveStatus').textContent,date:document.getElementById('date').textContent,bridge:!!window.desktop,model:!!window.PaperModel})),errors);
+ await page.locator('.task').first().waitFor();
+ await page.evaluate(()=>document.fonts.ready);
+ const cdp=await page.context().newCDPSession(page);
+ await cdp.send('DOM.enable');await cdp.send('CSS.enable');
+ const {root:dom}=await cdp.send('DOM.getDocument');
+ const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:dom.nodeId,selector:'.task-text'});
+ const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
+ assert.ok(fonts.some(f=>f.isCustomFont&&/ZhiSong/i.test(f.familyName)),'Chinese text must render with bundled LXGW Neo ZhiSong');
+ console.log('Rendered Chinese font:',fonts.map(f=>f.familyName).join(', '));
+ assert.equal(await page.locator('.task').count(),4);
+ assert.equal(await page.locator('#taskPriority').count(),0);
+ await page.getByRole('button',{name:'编辑：把最重要的一件事做好',exact:true}).click();
+ assert.equal(await page.locator('#groupLabel').innerText(),'优先事项');
+ await page.locator('#groupLabel').click();await page.screenshot({path:path.join(screenshots,'unified-priority-group.png')});await page.locator('#groupLabel').click();
+ await page.locator('#taskForm button[type=submit]').click();
+
+ assert.equal(await page.locator('#today').innerText(),'Today');
+ await page.locator('#skins').click();
+ const card=page.locator('[data-preview="4"]');
+ const art=await card.locator('.skin-art').boundingBox(),caption=await card.locator('.skin-name').boundingBox();
+ assert.ok(caption.y>=art.y+art.height-1,'Skin caption must sit below the art');
+ assert.equal(await card.locator('.skin-art').innerText(),'');
+ await page.screenshot({path:path.join(screenshots,'skin-picker.png')});
+ await page.locator('#skinDialog [data-dismiss]').click();
+ await page.locator('#settings').click();
+ assert.equal(await page.locator('.system-group').count(),2);
+ assert.equal(await page.locator('.system-group button,.system-group input').count(),0);
+ assert.equal(await page.locator('#settingsDialog .font-info,#edgeChoice,#settingsDialog .hint').count(),0);
+ await page.screenshot({path:path.join(screenshots,'group-overview.png')});
+ await page.locator('#settingsDialog [data-dismiss]').click();
+ await page.locator('#add').click();await page.locator('#taskText').fill('创建板块时保留这条待办草稿');
+ await page.locator('#groupLabel').click();await page.locator('#groupOptions').getByRole('button',{name:'新建板块',exact:true}).click();
+ await page.locator('#newGroupDialog').waitFor({state:'visible'});
+ await page.screenshot({path:path.join(screenshots,'new-group-modal.png')});
+ assert.equal(await page.locator('#groupChoice').getAttribute('open'),null);
+ await page.locator('#newGroupDialog').getByRole('button',{name:'取消',exact:true}).click();
+ assert.equal(await page.locator('#taskText').inputValue(),'创建板块时保留这条待办草稿');
+ await page.locator('#groupLabel').click();await page.locator('#groupOptions').getByRole('button',{name:'新建板块',exact:true}).click();
+ await page.locator('#quickGroupName').fill('随手记');await page.locator('#quickGroupForm button[type=submit]').click();
+ assert.equal(await page.locator('#groupLabel').innerText(),'随手记');
+ assert.equal(await page.locator('#taskText').inputValue(),'创建板块时保留这条待办草稿');
+ await page.screenshot({path:path.join(screenshots,'inline-group-created.png')});
+ await page.locator('#editor [data-dismiss]').first().click();
+ await page.locator('#settings').click();
+ const newRow=page.locator('.manager-row').last();
+ await newRow.locator('input').fill('随手记录');await newRow.locator('input').press('Tab');
+ assert.equal(await newRow.locator('input').inputValue(),'随手记录');
+ await newRow.getByRole('button',{name:'删除板块',exact:true}).click();
+ await page.locator('#deleteGroupDialog').waitFor({state:'visible'});await page.screenshot({path:path.join(screenshots,'delete-group-themed.png')});
+ await page.locator('#deleteGroupDialog').getByRole('button',{name:'取消',exact:true}).click();assert.equal(await page.locator('.manager-row').count(),3);
+ await newRow.getByRole('button',{name:'删除板块',exact:true}).click();await page.locator('#deleteGroupConfirm').click();
+ assert.equal(await page.locator('.manager-row').count(),2);
+ await page.locator('#settingsDialog [data-dismiss]').click();
+ await page.locator('#close').click();await page.locator('#exitDialog').waitFor({state:'visible'});
+ await page.screenshot({path:path.join(screenshots,'exit-confirm.png')});
+ await page.locator('#exitCancel').click();assert.equal(await page.locator('#paper').isVisible(),true);
+ await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
+ await page.locator('#exitDialog').waitFor({state:'visible'});await page.locator('#exitCancel').click();
+
+ const firstCheck=page.locator('.check').first();await firstCheck.check();assert.equal(await page.locator('.task.done').count(),2);await page.locator('.check').first().uncheck();
+ await page.locator('#notesToggle').click();assert.equal(await page.locator('#notes').isVisible(),false);await page.locator('#notesToggle').click();
+ assert.equal(await page.locator('.group-head').first().innerText().then(t=>t.startsWith('优先事项')),true);
+ for(let i=0;i<7;i++){
+  await page.locator('#skins').click();await page.locator(`[data-preview="${i}"]`).click();
+  await page.evaluate(()=>document.fonts.ready);
+  await page.locator('#scroll').evaluate(n=>{n.scrollTop=0;});
+  await page.mouse.move(0,0);
+  await page.screenshot({path:path.join(screenshots,`skin-${i+1}.png`)});
+  assert.equal(await page.locator('body').getAttribute('data-skin'),String(i));
+  assert.equal(await page.locator('.task').count(),4);
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(360,500));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await page.locator('#add').isVisible(),true);
+  const headingFits=await page.locator('#heading').evaluate(n=>n.scrollWidth<=n.clientWidth+1);
+  assert.ok(headingFits,`Skin ${i+1} heading must fit at minimum window width`);
+  await page.locator('#add').click();
+  await page.locator('#taskText').fill('窄窗口中的长待办：整理资料、记录想法，再为明天的工作做准备。');
+  assert.equal(await page.locator('#taskPinned,#taskStar,select,input[type=date],input[type=time]').count(),0);
+  await page.locator('#groupLabel').click();await page.locator('#groupOptions').getByRole('button',{name:'工作',exact:true}).click();
+  assert.equal(await page.locator('#taskGroup').inputValue(),'work');
+  await page.locator('#groupLabel').click();await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#groupChoice').getAttribute('open'),null);
+  assert.equal(await page.locator('#editor').isVisible(),true);
+  await page.locator('#colorChoices [data-color="2"]').click();
+  assert.equal(await page.locator('#taskText').getAttribute('data-color'),'2');
+  await page.screenshot({path:path.join(screenshots,`editor-${i+1}.png`)});
+  await page.locator('#timeChoice').click();
+  await page.locator('#clockHour').fill('25');await page.locator('#applyTime').click();
+  assert.equal(await page.locator('#timeDialog').isVisible(),true);assert.match(await page.locator('#timeError').innerText(),/00–23/);
+  await page.locator('#clockHour').fill('13');await page.locator('#clockMinute').fill('07');
+  await page.screenshot({path:path.join(screenshots,`time-${i+1}.png`)});
+  await page.locator('#applyTime').click();assert.equal(await page.locator('#taskTime').inputValue(),'13:07');
+  assert.equal(await page.locator('#taskForm button[type=submit]').isVisible(),true);
+  const actionBox=await page.locator('#taskForm button[type=submit]').boundingBox();
+  assert.ok(actionBox.y+actionBox.height<=await page.evaluate(()=>innerHeight),'Save button must stay inside window');
+  await page.locator('#editor [data-dismiss]').first().click();
+  await page.locator('#date').click();assert.equal(await page.locator('#dateDialog').innerText().then(s=>s.includes('圆点标记今天')),false);await page.locator('#calendarNext').click();await page.locator('#calendarPrev').click();
+  await page.screenshot({path:path.join(screenshots,`calendar-${i+1}.png`)});
+  await page.locator(`[data-date="${date}"]`).click();
+  if(i===1){
+    const off=await page.locator('#pin').evaluate(n=>getComputedStyle(n).backgroundColor);
+    await page.locator('#pin').click();const on=await page.locator('#pin').evaluate(n=>getComputedStyle(n).backgroundColor);
+    assert.notEqual(off,on);assert.equal(await page.locator('#pin').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#pin').evaluate(n=>getComputedStyle(n,'::after').content),'none');
+    await page.screenshot({path:path.join(screenshots,'green-pinned.png')});await page.locator('#pin').click();
+  }
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(440,800));
+ }
+ await page.locator('#date').click();await page.locator('#calendarNextYear').click();
+ assert.match(await page.locator('#calendarMonth').innerText(),new RegExp(String(Number(date.slice(0,4))+1)));
+ await page.locator('#calendarDays .calendar-day').first().click();
+ assert.notEqual(await page.locator('#date').innerText(),date.replaceAll('-',' / '));await page.locator('#today').click();
+ await page.locator('#add').click();await page.locator('#taskText').fill('跨日期保存验证');
+ assert.equal(await page.locator('#taskTime').inputValue(),'');
+ await page.locator('#groupLabel').click();await page.locator('#groupOptions').getByRole('button',{name:'学习',exact:true}).click();await page.locator('#groupLabel').click();await page.locator('#groupOptions').getByRole('button',{name:'优先事项',exact:true}).click();
+ await page.locator('#colorChoices [data-color="3"]').click();
+ await page.locator('#timeChoice').click();await page.locator('#clockHour').fill('18');await page.locator('#clockMinute').fill('42');await page.locator('#applyTime').click();
+ await page.locator('#taskForm button[type=submit]').click();assert.equal(await page.locator('.task').count(),5);
+ await page.locator('#next').click();assert.equal(await page.locator('.task').count(),0);
+ await page.screenshot({path:path.join(screenshots,'empty.png')});
+ await page.locator('#notes').fill('第二天的独立备注');await page.locator('#prev').click();
+ assert.equal(await page.locator('.task').count(),5);assert.match(await page.locator('#notes').inputValue(),/慢慢来/);
+ await page.getByRole('button',{name:'编辑：跨日期保存验证',exact:true}).click();
+ assert.equal(await page.locator('#groupLabel').innerText(),'优先事项');await page.locator('#groupLabel').click();await page.locator('#groupOptions').getByRole('button',{name:'学习',exact:true}).click();await page.locator('#taskForm button[type=submit]').click();
+ const section=page.locator('.task-group').filter({has:page.getByRole('button',{name:'编辑：跨日期保存验证',exact:true})});
+ assert.match(await section.locator('.group-head').innerText(),/学习/);
+ const studyHead=page.getByRole('button',{name:'学习',exact:true});
+ await studyHead.click();assert.equal(await page.locator('.task-group').filter({has:studyHead}).locator('.task').count(),0);await studyHead.click();
+ const study=page.locator('.task-group').filter({has:studyHead});
+ const before=await study.locator('.task').evaluateAll(rows=>rows.map(n=>n.dataset.taskId));
+ await study.locator('.task').nth(1).locator('.drag-handle').dragTo(study.locator('.task').first(),{targetPosition:{x:80,y:3}});
+ assert.deepEqual(await study.locator('.task').evaluateAll(rows=>rows.map(n=>n.dataset.taskId)),[before[1],before[0]]);
+ await study.locator('.drag-handle').first().focus();await page.keyboard.press('ArrowDown');
+ assert.deepEqual(await study.locator('.task').evaluateAll(rows=>rows.map(n=>n.dataset.taskId)),before);
+ await study.locator('.drag-handle').last().focus();await page.keyboard.press('ArrowUp');
+ await page.locator('#pin').click();assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isAlwaysOnTop()),true);
+ await page.locator('#settings').click();await page.locator('#groupName').fill('生活');await page.locator('#newGroup button').click();
+ assert.equal(await page.locator('.manager-row').count(),3);await page.locator('#settingsDialog [data-dismiss]').click();
+ await page.locator('#fold').click();await page.locator('#tab').waitFor({state:'visible'});
+ const bounds=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());assert.ok(Math.abs(bounds.width-48)<=2);
+ const area=await app.evaluate(({BrowserWindow,screen})=>screen.getDisplayMatching(BrowserWindow.getAllWindows()[0].getBounds()).workArea);
+ await page.mouse.move(24,70);await page.mouse.down();
+ for(let i=1;i<=20;i++){
+   await page.mouse.move(24,70+i*2);
+   const during=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+   assert.ok(Math.abs(during.width-bounds.width)<=1&&Math.abs(during.height-bounds.height)<=1,'Dragging must keep the collapsed tab size unchanged');
+ }
+ await page.mouse.up();
+ await page.waitForFunction(()=>document.body.classList.contains('folded')&&!document.body.classList.contains('tab-dragging'));
+ await page.evaluate(()=>saveQueue);
+ const moved=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ assert.ok(moved.y>bounds.y,'Collapsed tab must move vertically without unfolding');
+ assert.ok(Math.abs(moved.x-(area.x+area.width-moved.width))<=2);
+ // Pointer capture remains active while a window moves; inject screen points to
+ // exercise opposite-edge snapping and work-area limits independently of CDP's
+ // window-relative mouse coordinates.
+ async function dragTabTo(point){
+   const size=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));
+   await page.mouse.move(Math.min(24,size.width/2),Math.min(70,size.height/2));await page.mouse.down();
+   await page.locator('#tab').evaluate((n,p)=>n.dispatchEvent(new PointerEvent('pointermove',{pointerId:1,screenX:p.x,screenY:p.y,buttons:1,bubbles:true})),point);
+   await page.mouse.up();await page.evaluate(()=>saveQueue);
+   await page.waitForFunction(()=>!document.body.classList.contains('tab-dragging'));
+ }
+ await dragTabTo({x:area.x+12,y:area.y+area.height+100});
+ await page.waitForFunction(async()=>(await window.desktop.load()).edge==='left');
+ const left=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ assert.ok(Math.abs(left.width-bounds.width)<=1&&Math.abs(left.height-bounds.height)<=1);
+ assert.ok(Math.abs(left.x-area.x)<=2);assert.ok(left.y+left.height<=area.y+area.height+2);
+ assert.ok(Math.abs(left.y+left.height-area.y-area.height)<=2);
+ assert.equal(await page.locator('#tab').isVisible(),true);
+ await page.locator('#tab').click();await page.locator('#paper').waitFor({state:'visible'});
+ const expandedLeft=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ assert.ok(Math.abs(expandedLeft.x-area.x)<=2);assert.ok(expandedLeft.y+expandedLeft.height<=area.y+area.height+2);
+ await page.locator('#settings').click();assert.equal(await page.locator('.system-group').count(),2);await page.locator('#settingsDialog [data-dismiss]').click();
+ await page.locator('#fold').click();await page.locator('#tab').waitFor({state:'visible'});
+ const refold=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ assert.ok(Math.abs(refold.y-left.y)<=2,'Refolding must retain the dragged dock position');
+ await dragTabTo({x:area.x+area.width-12,y:area.y+area.height/2});
+ await page.waitForFunction(async()=>(await window.desktop.load()).edge==='right');
+ const right=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ assert.ok(Math.abs(right.width-bounds.width)<=1&&Math.abs(right.height-bounds.height)<=1);
+ assert.ok(Math.abs(right.x-(area.x+area.width-right.width))<=2);
+ await dragTabTo({x:area.x+area.width/2,y:area.y+3});
+ await page.waitForFunction(async()=>(await window.desktop.load()).edge==='top');
+ const top=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ assert.ok(Math.abs(top.width-200)<=2&&Math.abs(top.height-48)<=2);
+ assert.ok(Math.abs(top.y-area.y)<=2);
+ assert.equal(await page.locator('#tab').evaluate(n=>getComputedStyle(n).flexDirection),'row');
+ await page.screenshot({path:path.join(screenshots,'top-tab.png')});
+ await page.mouse.move(60,24);await page.mouse.down();
+ for(let i=1;i<=15;i++){
+   await page.mouse.move(60+i*2,24);
+   const size=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+   assert.ok(Math.abs(size.width-top.width)<=1&&Math.abs(size.height-top.height)<=1,'Top tab must not grow during horizontal dragging');
+ }
+ await page.mouse.up();await page.evaluate(()=>saveQueue);
+ assert.equal(await page.locator('#tab').isVisible(),true);
+ const shiftedTop=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ await page.locator('#tab').click();await page.locator('#paper').waitFor({state:'visible'});
+ const expandedTop=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ assert.ok(Math.abs(expandedTop.y-area.y)<=2);assert.ok(expandedTop.width>300&&expandedTop.height>400);
+ await page.locator('#settings').click();assert.equal(await page.locator('#edgeChoice').count(),0);await page.locator('#settingsDialog [data-dismiss]').click();
+ await page.locator('#fold').click();await page.locator('#tab').waitFor({state:'visible'});
+ const topRefold=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ assert.ok(Math.abs(topRefold.x-shiftedTop.x)<=2&&Math.abs(topRefold.height-48)<=2);
+ await dragTabTo({x:area.x+area.width-12,y:area.y+area.height/2});
+ await page.waitForFunction(async()=>(await window.desktop.load()).edge==='right');
+ const backToSide=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+ assert.ok(Math.abs(backToSide.width-48)<=2&&Math.abs(backToSide.height-200)<=2);
+ await page.locator('#tab').focus();await page.keyboard.press('Enter');await page.locator('#paper').waitFor({state:'visible'});
+ await page.locator('#fold').click();await page.locator('#tab').waitFor({state:'visible'});
+ await page.mouse.move(24,70);await page.mouse.down();await page.mouse.move(25,71);await page.mouse.up();
+ await page.locator('#paper').waitFor({state:'visible'});
+ await page.locator('#fold').click();await page.locator('#tab').waitFor({state:'visible'});
+ await page.locator('#tab').click();await page.locator('#paper').waitFor({state:'visible'});
+ await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(360,500));
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await page.locator('#saveStatus').filter({hasText:'已保存'}).waitFor();
+ assert.deepEqual(errors,[]);await app.evaluate(({app})=>app.exit(0)).catch(()=>{});
+ app=await launch();const p2=await app.firstWindow();await p2.locator('.task').first().waitFor();assert.equal(await p2.locator('.task').count(),5);
+ assert.equal(await p2.locator('body').getAttribute('data-skin'),'6');
+ assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isAlwaysOnTop()),true);
+ assert.equal(JSON.parse(fs.readFileSync(path.join(testData,'planner.json'))).groups.length,3);
+ const saved=JSON.parse(fs.readFileSync(path.join(testData,'planner.json'))).days[date].tasks;
+ assert.equal(saved.find(t=>t.id==='1').group,'priority');assert.equal('priority' in saved.find(t=>t.id==='1'),false);
+ const custom=saved.find(t=>t.text==='跨日期保存验证');assert.equal(custom.color,3);assert.equal(custom.time,'18:42');
+ assert.ok(saved.every(t=>!('pinned' in t)&&!('star' in t)));
+ assert.deepEqual(saved.filter(t=>M.groupOf(t)==='study').map(t=>t.id),[before[1],before[0]]);
+ await p2.locator('#close').click();await p2.locator('#exitDialog').waitFor({state:'visible'});
+ await Promise.all([app.waitForEvent('close'),p2.locator('#exitConfirm').click().catch(error=>{if(!p2.isClosed())throw error;})]);
+ console.log('PASS: top/left/right docking, horizontal/vertical fixed-size dragging, downward expansion, refold position, click/keyboard expand, previous app features.');
+ }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});}
+})().catch(e=>{console.error(e);process.exitCode=1;});

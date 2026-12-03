@@ -1,0 +1,16 @@
+html, body { height: auto; min-height: 0; width: 480px; }
+#paper { height: auto; min-height: 450px; overflow: hidden; }
+.masthead { padding-top: 27px; }
+#scroll { flex: none; overflow: visible; min-height: 0; }
+.task-content { cursor: default; white-space: pre-wrap; }
+.group-head { cursor: default; }
+.export-check.done { background: var(--accent); }
+.export-check.done::after { content: '✓'; color: var(--paper); font: 12px Arial, sans-serif; }
+.export-note-title { font-size: 13px; padding: 10px 12px; }
+.export-note-text { padding: 0 12px 15px; white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.8 'Paper Song', serif; min-height: 50px; }
+footer { padding-top: 15px; padding-bottom: 22px; }
+body[data-skin="1"] .masthead { padding-top: 25px; }
+body[data-skin="2"] .masthead { padding-top: 30px; }
+body[data-skin="2"] .masthead::before { display: none; }
+body[data-skin="3"] .masthead, body[data-skin="5"] .masthead, body[data-skin="6"] .masthead { padding-top: 25px; }
+.export-empty { padding: 35px 0; text-align: center; }

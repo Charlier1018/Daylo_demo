@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="120" viewBox="0 0 480 120">
+<defs>
+ <linearGradient id="case" x2="0" y2="1"><stop stop-color="#c5e0e8"/><stop offset=".13" stop-color="#86b3c9"/><stop offset=".65" stop-color="#709eb7"/><stop offset="1" stop-color="#9dc6d7"/></linearGradient>
+ <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#f8f8e9"/><stop offset=".22" stop-color="#aaaead"/><stop offset=".5" stop-color="#454f50"/><stop offset=".7" stop-color="#c7d0cb"/><stop offset="1" stop-color="#79837e"/></linearGradient>
+ <linearGradient id="key" x2="0" y2="1"><stop stop-color="#bad9e5"/><stop offset=".6" stop-color="#8bb6cc"/><stop offset="1" stop-color="#557f97"/></linearGradient>
+ <radialGradient id="dark"><stop stop-color="#45565b"/><stop offset="1" stop-color="#18292f"/></radialGradient>
+ <g id="k"><rect width="23" height="17" rx="6" y="2" fill="#1c333f"/><rect width="23" height="15" rx="6" fill="url(#key)" stroke="#d2e7e9" stroke-width=".6"/></g>
+</defs>
+<rect x="18" y="10" width="444" height="44" rx="10" fill="#6c95a8" stroke="#416b80" stroke-width="2"/>
+<rect x="25" y="15" width="430" height="34" rx="7" fill="url(#dark)"/>
+<rect x="42" y="18" width="396" height="18" rx="7" fill="#1e2624"/>
+<rect x="33" y="14" width="414" height="5" rx="2" fill="url(#metal)"/>
+<rect x="4" y="14" width="24" height="27" rx="7" fill="#7ca5ba" stroke="#4c768b" stroke-width="2"/>
+<path d="M8 18v19m4-20v21m4-21v21m4-21v20" stroke="#acc8d4"/>
+<rect x="452" y="14" width="24" height="27" rx="7" fill="#7ca5ba" stroke="#4c768b" stroke-width="2"/>
+<path d="M456 18v19m4-20v21m4-21v21m4-21v20" stroke="#acc8d4"/>
+<path d="M32 40Q30 33 48 33H432Q450 33 448 40L472 112H8Z" fill="url(#case)" stroke="#668da3" stroke-width="2"/>
+<path d="M46 37H432" stroke="#d9eef2" stroke-width="2" opacity=".8"/>
+<ellipse cx="67" cy="37" rx="23" ry="7" fill="#a4cbdc" stroke="#5e8ea5"/>
+<ellipse cx="411" cy="37" rx="23" ry="7" fill="#a4cbdc" stroke="#5e8ea5"/>
+<text x="240" y="56" text-anchor="middle" font-family="Georgia,serif" font-size="10" letter-spacing="4" fill="#416a7e">DAYLO</text>
+<path d="M65 66H416L436 121H45Z" fill="url(#dark)" stroke="#a5c7d5" stroke-width="3"/>
+<g transform="translate(79 73)"><use href="#k"/><use href="#k" x="29"/><use href="#k" x="58"/><use href="#k" x="87"/><use href="#k" x="116"/><use href="#k" x="145"/><use href="#k" x="174"/><use href="#k" x="203"/><use href="#k" x="232"/><use href="#k" x="261"/><use href="#k" x="290"/></g>
+<g transform="translate(92 96)"><use href="#k"/><use href="#k" x="29"/><use href="#k" x="58"/><use href="#k" x="87"/><use href="#k" x="116"/><use href="#k" x="145"/><use href="#k" x="174"/><use href="#k" x="203"/><use href="#k" x="232"/><use href="#k" x="261"/></g>
+</svg>
