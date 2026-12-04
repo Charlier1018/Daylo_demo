@@ -1,6 +1,48 @@
 # Daylo
 
-Windows 本机桌面待办工具。双击带纸质星星图标的 **Daylo.lnk** 即可运行（原 **启动 Daylo.vbs** 也可使用），无需安装 Node、npm 或其他开发工具。首次打开是空清单。
+A little space for your day. A paper-inspired desktop planner for Windows.
+
+每天一张清单，按自己的节奏来。纸张风格的 Windows 桌面日计划工具。
+
+**[下载 Windows 免安装版 / Download Daylo.exe](https://github.com/Charlier1018/Daylo_demo/releases)** · **[反馈问题 / Feedback](https://github.com/Charlier1018/Daylo_demo/issues)**
+
+![Daylo 实际界面总览：复古信笺与墨绿手账皮肤](docs/images/daylo-overview.png)
+
+## 看看 Daylo
+
+真实应用截图，使用演示待办数据。七套皮肤共用同一份清单，可以随时切换。
+
+![Daylo 七套纸张风格皮肤](docs/images/daylo-themes.png)
+
+<details>
+<summary>播放七套皮肤预览 / Animated theme preview</summary>
+
+![Daylo 皮肤切换预览动画](docs/images/themes.gif)
+
+</details>
+
+## 日常怎么用
+
+- **记计划**：按日期组织待办，优先事项、自建板块、可选时间和文字颜色。
+- **随手收起**：置顶、拖动排序，吸附到屏幕左侧、右侧或顶部。
+- **用喜欢的语言**：中文 / English 一键切换，内容保持原文。
+- **分享一天**：导出当前皮肤的完整 PNG 长图，备注可选。
+- **保存在本机**：无需账号，支持完整数据备份。
+
+![Daylo 事项编辑、中英切换与长图导出界面](docs/images/daylo-features.png)
+
+## 开始使用
+
+1. 打开 [Releases](https://github.com/Charlier1018/Daylo_demo/releases)，在 Assets 中下载 **Daylo.exe**。
+2. 放入你准备长期使用的文件夹，双击启动；无需安装 Node.js 或运行 VBS。
+3. 待办保存在 EXE 同目录的 **data/**。更新时保留该文件夹，只替换 EXE。
+
+适用于 **Windows x64**。GitHub 的 `Code → Download ZIP` 是源码包，不能替代 Releases 中的程序。
+
+<details>
+<summary>完整功能、数据备份与开发说明</summary>
+
+源码调试版需要自行准备 `runtime/`，再使用 `启动 Daylo.vbs` 启动。普通用户请从上方 Releases 下载 Daylo.exe。
 
 - 每天独立清单，通过日期日历或左右箭头查看过去、安排未来；未完成事项不自动顺延。跨午夜时，若正在查看今天，会切换至新的一天。日期日历支持月、年切换和方向键移动。
 - 点击“添加待办”（或 Ctrl+N），填写事项；时间默认空白，不弹通知。点击事项文字编辑、删除。在事项的板块选择中可打开独立弹窗创建并选中新板块，取消或创建时都会保留待办草稿。板块、时间和日期选择均采用适配皮肤的控件。
@@ -38,3 +80,14 @@ Windows 本机桌面待办工具。双击带纸质星星图标的 **Daylo.lnk** 
 顶栏 EN / 中 可切换中文与 English，语言选择自动保存。仅切换系统界面文字，不改写待办、备注或自建板块名称；导出长图使用所选语言。旧“启动每日纸笺.vbs”仍可使用同一份数据。
 
 应用使用已确认的米白纸质星星图标，原图和 Windows 多尺寸图标分别保存在 `app/assets/daylo.png` 和 `app/assets/daylo.ico`。`Daylo.lnk` 使用当前文件夹的绝对路径；移动整个文件夹后仍可通过 VBS 启动。
+
+## Windows EXE 便携版
+
+运行 `release/Daylo.exe`，无需安装 Node 或运行 VBS。便携版待办保存在 EXE 同目录的 `data/` 中，更新时保留此目录、只替换 EXE。发布文件不包含开发机个人待办。
+
+构建：在项目根目录安装开发依赖（`npm install`），然后运行 `npm run dist:win`。需要本机的完整 `runtime/`（Electron 45.5.0 x64）；输出在 `release/Daylo.exe`，不会自动上传。
+
+建议在纯英文目录（例如 `C:\Daylo`）中运行 Windows 构建，避免 NSIS 批处理入口的中文路径编码问题。便携版如需恢复原始 IPA 字体，可获取源码，按 `app/fonts/README.md` 替换字体后重新构建，或直接运行替换字体后的源码版。
+
+
+</details>
